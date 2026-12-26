@@ -2,4 +2,3 @@
 docker-desktop https://desktop.docker.com/linux/main/amd64/docker-desktop-amd64.deb
 mongodb-compass https://downloads.mongodb.com/compass/mongodb-compass_1.50.0_amd64.deb
 v2rayn https://github.com/2dust/v2rayN/releases/latest/download/v2rayN-linux-64.deb
-windscribe https://github.com/Windscribe/Desktop-App/releases/download/v2.26.9/windscribe_2.26.9_amd64.deb

@@ -55,9 +55,7 @@ install_source_template() {
   name=${file##*/}
   target="/etc/apt/sources.list.d/$name"
   if [[ -e $target ]]; then return 0; fi
-  if [[ $name == cloudflare-client.list ]]; then
-    release_available https://pkg.cloudflareclient.com "$codename" || return 1
-  elif [[ $name == touchegg-ubuntu-stable.sources ]]; then
+  if [[ $name == touchegg-ubuntu-stable.sources ]]; then
     if [[ -e /etc/apt/sources.list.d/touchegg-ubuntu-stable-"$codename".sources ]]; then return 0; fi
     release_available https://ppa.launchpadcontent.net/touchegg/stable/ubuntu "$codename" || return 0
   fi

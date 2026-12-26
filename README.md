@@ -14,6 +14,12 @@ cd UbuntuSetup
 
 SSH cloning uses a GitHub SSH key with access to the repository. Use `./install.sh --plan` to review the manifests without changing the machine. Run the installer as your normal desktop user. It calls `sudo` for system changes and downloads packages and installers during the run.
 
+## Install the VPNs first
+
+The full setup begins with Cloudflare WARP, then Windscribe, then Proton VPN. To install just those three and pause before fetching the rest of the workstation software, run `./install.sh --vpn-only`. Connect manually, then run `./install.sh --apply` when ready. The script skips VPNs that are already installed.
+
+The VPN installer packages and Proton's vendor packages are read from `vpn-debs/` and checked against SHA-256 manifests. If standard Ubuntu dependencies are missing from the system and APT cache, APT can still need access to Ubuntu mirrors. The packaged VPN versions do not update from their vendor APT repositories through this project. The WARP DEB is sourced from the Ubuntu 24.04 repository, so verify compatibility before using the bundle on a newer release.
+
 ## What it installs
 
 The manifests omit desktop defaults such as Firefox, App Center, Firmware Updater, and Snap Desktop Integration. Thunderbird stays in the list because Ubuntu's extended desktop selection includes it and the default selection can omit it. The installer checks for its own command-line prerequisites and adds only the missing ones.

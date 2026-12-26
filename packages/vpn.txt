@@ -1,0 +1,4 @@
+# Install order and bundle directory.
+cloudflare-warp
+windscribe
+proton-vpn-gnome-desktop

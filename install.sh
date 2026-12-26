@@ -7,20 +7,20 @@ read_list() {
 }
 
 if (( $# > 1 )); then
-  echo 'Usage: ./install.sh [--plan|--apply]' >&2
+  echo 'Usage: ./install.sh [--plan|--apply|--vpn-only]' >&2
   exit 2
 fi
 case "${1:---plan}" in
   --plan)
-    for manifest in apt vendor-apt deb-downloads snap pipx flatpak appimages volta; do
+    for manifest in vpn apt vendor-apt deb-downloads snap pipx flatpak appimages volta; do
       printf '\n[%s]\n' "$manifest"
       read_list "packages/$manifest.txt"
     done
     printf '\nAdditional installers: Docker Engine, MongoDB Community, PostgreSQL, Neovim, XAMPP, hide.me, Xray, Neofetch or Fastfetch.\n'
     exit 0
     ;;
-  --apply) ;;
-  *) echo 'Usage: ./install.sh [--plan|--apply]' >&2; exit 2 ;;
+  --apply|--vpn-only) ;;
+  *) echo 'Usage: ./install.sh [--plan|--apply|--vpn-only]' >&2; exit 2 ;;
 esac
 
 source /etc/os-release
@@ -38,6 +38,7 @@ fi
 
 source scripts/apt.sh
 source scripts/downloads.sh
+source scripts/vpn.sh
 export PATH="$HOME/.local/bin:$PATH"
 failures=()
 run_step() {
@@ -50,6 +51,17 @@ run_step() {
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 sudo -v
+while read -r package; do
+  run_step "Bundled VPN: $package" install_bundled_vpn "$package"
+done < <(read_list packages/vpn.txt)
+
+if [[ $1 == --vpn-only ]]; then
+  if (( ${#failures[@]} )); then
+    printf 'VPN installation failed: %s\n' "${failures[@]}" >&2
+    exit 1
+  fi
+  exit 0
+fi
 run_step 'Initial APT index refresh' sudo apt-get update
 install_missing_apt ca-certificates curl file jq snapd unzip
 install_vendor_sources
