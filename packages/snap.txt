@@ -1,4 +1,3 @@
 mysql-workbench-community stable
 postman stable
 telegram-desktop stable
-thunderbird stable

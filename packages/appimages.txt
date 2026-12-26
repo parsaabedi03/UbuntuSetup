@@ -1,3 +1,2 @@
 # command display-name https-download
-outline-manager Outline_Manager https://s3.amazonaws.com/outline-releases/manager/linux/stable/Outline-Manager.AppImage
 navicat-premium-16 Navicat_Premium_16 https://dn.navicat.com/download/navicat16-premium-en.AppImage

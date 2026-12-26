@@ -12,7 +12,7 @@ if (( $# > 1 )); then
 fi
 case "${1:---plan}" in
   --plan)
-    for manifest in vpn apt vendor-apt deb-downloads snap pipx flatpak appimages volta; do
+    for manifest in vpn apt vendor-apt deb-downloads snap pipx flatpak appimages node-tools; do
       printf '\n[%s]\n' "$manifest"
       read_list "packages/$manifest.txt"
     done
@@ -113,7 +113,7 @@ while read -r command label url; do
   run_step "AppImage: $command" install_appimage "$command" "$label" "$url"
 done < <(read_list packages/appimages.txt)
 
-setup_volta
+setup_node_tools
 run_step 'Neovim' install_neovim
 run_step 'XAMPP' install_xampp
 run_step 'hide.me' install_hideme

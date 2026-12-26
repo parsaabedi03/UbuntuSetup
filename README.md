@@ -24,11 +24,11 @@ Each run prints a summary marking applications as installed, already installed, 
 
 ## What it installs
 
-The manifests omit desktop defaults such as Firefox, App Center, Firmware Updater, and Snap Desktop Integration. Thunderbird stays in the list because Ubuntu's extended desktop selection includes it and the default selection can omit it. The installer checks for its own command-line prerequisites and adds only the missing ones.
+The manifests omit desktop defaults such as Firefox, App Center, Firmware Updater, and Snap Desktop Integration. The installer checks for its own command-line prerequisites and adds only the missing ones.
 
 
-- **Development and databases** — Docker Engine, Buildx, Compose, Docker Desktop, MongoDB Community 8.0, MongoDB Compass, PostgreSQL, Apache, PHP, MySQL, XAMPP, Neovim, Volta, and the Node tools in the manifest.
-- **Desktop software** — Brave, Chrome, VS Code, Cursor, ChatGPT, Claude Desktop, Navicat Premium 16, Outline Manager, and the Snap applications in the manifest.
+- **Development and databases** — Docker Engine, Buildx, Compose, Docker Desktop, MongoDB Community 8.0, MongoDB Compass, PostgreSQL, Apache, PHP, MySQL, XAMPP, Neovim, Volta, and the optional Node tools in the manifest. The Node tools use an existing working npm installation and are skipped when npm is unavailable.
+- **Desktop software** — Brave, Chrome, VS Code, Cursor, ChatGPT, Claude Desktop, Navicat Premium 16, and the Snap applications in the manifest.
 - **Networking tools** — Cloudflare WARP, cloudflared, ngrok, Proton VPN, Windscribe, hide.me, WireGuard, Xray, and v2rayN.
 
 APT uses signed repositories with scoped keys. The installer downloads vendor DEBs and AppImages automatically. Navicat still requires an active license. Docker Desktop may need KVM access and first-launch license acceptance. VPN clients and cloud tools may require sign-in, enrollment, or tokens. Check the vendor requirements for [Docker Desktop](https://docs.docker.com/desktop/setup/install/linux/ubuntu/) on the target hardware.
@@ -39,7 +39,7 @@ APT uses signed repositories with scoped keys. The installer downloads vendor DE
 - **MongoDB** uses the native 8.0 packages when available. The fallback is a MongoDB Community 8.0 container on the system Docker engine with a persistent named volume and a port bound to `127.0.0.1:27017`. This fallback is intended for local development. [MongoDB platform support](https://www.mongodb.com/docs/community-platform-support/) · [MongoDB Docker documentation](https://www.mongodb.com/docs/manual/administration/install-community-docker/)
 - **PostgreSQL** prefers version 18 through PGDG and uses the Ubuntu package if version 18 is unavailable. [PostgreSQL Ubuntu downloads](https://www.postgresql.org/download/linux/ubuntu/)
 - The installer reports unavailable packages and failed steps, exits with a nonzero status if any remain, and can be rerun after resolving the cause. Restart your shell to pick up Volta and the user executable directory.
-- Reruns skip installed APT and DEB packages, Snap and Flatpak apps, pipx apps, and matching Volta versions. Existing Docker installations receive only missing components. The script leaves an existing PostgreSQL server or MongoDB container in place.
+- Reruns skip installed APT and DEB packages, Snap and Flatpak apps, pipx apps, and matching Node tool versions. Existing Docker installations receive only missing components. The script leaves an existing PostgreSQL server or MongoDB container in place.
 
 XAMPP and the system Apache/MySQL packages are installed side by side. Start the XAMPP stack only when the ports it needs are available. Application data, VPN profiles, browser sessions, private keys, and the machine-specific scripts found on the source system should be restored separately from your own backup.
 
@@ -52,7 +52,7 @@ prerequisites and the files to review before committing the refresh.
 
 ## Update the inventory
 
-`packages/apt-inventory.txt` records the original 133 manually marked APT packages for reference. Edit `packages/apt.txt` to change what gets restored. The other files in `packages/` list vendor packages, DEB download URLs, AppImages, Snaps, Flatpaks, pipx apps, and Volta tools. Release-specific repository definitions are in `scripts/apt.sh` and `apt/sources/`.
+`packages/apt-inventory.txt` records the original 133 manually marked APT packages for reference. Edit `packages/apt.txt` to change what gets restored. The other files in `packages/` list vendor packages, DEB download URLs, AppImages, Snaps, Flatpaks, pipx apps, and Node tools. Release-specific repository definitions are in `scripts/apt.sh` and `apt/sources/`.
 
 ```bash
 apt-mark showmanual > packages/apt-inventory.txt

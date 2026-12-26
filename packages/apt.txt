@@ -9,7 +9,6 @@ fonts-firacode
 git
 gnome-shell-extension-manager
 google-chrome-stable
-incus
 jupyter-notebook
 libapache2-mod-php
 libfuse2t64

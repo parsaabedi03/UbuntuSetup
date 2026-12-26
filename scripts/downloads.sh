@@ -80,22 +80,32 @@ install_volta_runtime() {
     [[ -x "$VOLTA_HOME/bin/volta" ]]
 }
 
-setup_volta() {
+setup_node_tools() {
+  local npm_binary tool name version current prefix="$HOME/.local"
+  local installed_tools=
+  npm_binary=$(command -v npm || true)
   export VOLTA_HOME="${VOLTA_HOME:-$HOME/.volta}"
-  export PATH="$VOLTA_HOME/bin:$PATH"
-  export VOLTA_FEATURE_PNPM=1
-  run_step Volta install_volta_runtime
-  if [[ ! -x "$VOLTA_HOME/bin/volta" ]]; then return 0; fi
-  local tool installed_tools
-  if ! installed_tools=$("$VOLTA_HOME/bin/volta" list all 2>>"$run_log"); then
-    record_status FAILED 'Volta inventory' 'The installed tool list could not be read; see the log.'
-    return 0
+  if [[ -x "$VOLTA_HOME/bin/volta" ]]; then
+    installed_tools=$("$VOLTA_HOME/bin/volta" list all 2>>"$run_log") || installed_tools=
+  fi
+  if [[ -n $npm_binary ]] && ! "$npm_binary" --version >>"$run_log" 2>&1; then
+    npm_binary=
   fi
   while read -r tool; do
-    if ! awk -v tool="$tool" '$2 == tool {found=1} END {exit !found}' <<< "$installed_tools"; then
-      run_step "Volta: $tool" "$VOLTA_HOME/bin/volta" install "$tool"
+    name=${tool%@*}
+    version=${tool##*@}
+    if awk -v tool="$tool" '$2 == tool {found=1} END {exit !found}' <<< "$installed_tools"; then
+      record_status 'ALREADY INSTALLED' "Node tool: $tool"
+    elif [[ -z $npm_binary ]]; then
+      record_status SKIPPED "Node tool: $tool" 'Requires an existing working npm installation.'
     else
-      record_status "ALREADY INSTALLED" "Volta: $tool"
+      current=$(jq -r '.version // empty' "$prefix/lib/node_modules/$name/package.json" 2>/dev/null || true)
+      if [[ $current == "$version" ]]; then
+        record_status 'ALREADY INSTALLED' "Node tool: $tool"
+      else
+        run_step "Node tool: $tool" "$npm_binary" install --global --prefix "$prefix" "$tool"
+      fi
     fi
-  done < <(read_list packages/volta.txt)
+  done < <(read_list packages/node-tools.txt)
+  run_step Volta install_volta_runtime
 }
