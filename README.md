@@ -85,7 +85,13 @@ the remaining APT packages, Docker and databases, vendor DEBs, Snaps, any
 configured pipx and Flatpak apps, AppImages, and the remaining command-line
 tools. If the runtime phase fails, the installer stops and prints the error.
 
-### 6. Review the report
+### 6. Follow progress and review the report
+
+While setup runs, it prints the current stage number and streams APT output to
+the terminal and the log. In an interactive terminal, direct DEB and AppImage
+downloads display a progress bar. The bar shows the progress of the current
+file when the server provides its size. The stage counter tracks groups of
+work and can advance even when a group has nothing to install.
 
 The summary shows what was installed, what was already present, and what failed.
 The full log path is printed at exit. Logs are stored under

@@ -8,12 +8,29 @@ already_installed() {
   step_already=true
 }
 
+show_stage() {
+  (( stage_number += 1 ))
+  printf '\n[%d/%d] %s\n' "$stage_number" "$stage_total" "$1" | tee -a "$run_log"
+}
+
+run_live() {
+  local capture=$1 stream logger command_status=0
+  shift
+  # Keep the command in this shell so it can update the install report.
+  exec {stream}> >(tee -a "$run_log" "$capture")
+  logger=$!
+  "$@" >&"$stream" 2>&1 || command_status=$?
+  exec {stream}>&-
+  wait "$logger" || return 1
+  return "$command_status"
+}
+
 run_step() {
   local label=$1 status output step_already=false
   shift
   output=$(mktemp "$scratch/step.XXXXXXXX") || return 1
-  printf '\n== %s ==\n' "$label"
-  if "$@" >"$output" 2>&1; then
+  printf '\n== %s ==\n' "$label" | tee -a "$run_log"
+  if run_live "$output" "$@"; then
     if [[ $step_already == true ]]; then
       record_status 'ALREADY INSTALLED' "$label"
     else
@@ -27,9 +44,6 @@ run_step() {
     status=$?
     record_status FAILED "$label" "exit $status — $(awk 'NF {last=$0} END {print last}' "$output")"
   fi
-  printf '\n== %s ==\n' "$label" >> "$run_log"
-  cat "$output" >> "$run_log"
-  cat "$output"
 }
 
 print_report() {

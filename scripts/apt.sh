@@ -28,10 +28,9 @@ install_package_list() {
   done < <(read_list "$1")
   if (( ${#pending[@]} == 0 )); then return 0; fi
   output=$(mktemp "$scratch/apt.XXXXXXXX")
-  if apt_install "${pending[@]}" >"$output" 2>&1; then
+  if run_live "$output" apt_install "${pending[@]}"; then
     for package in "${pending[@]}"; do record_status INSTALLED "APT: $package"; done
   else
-    cat "$output" >&2
     for package in "${pending[@]}"; do
       if installed "$package"; then
         record_status INSTALLED "APT: $package"
@@ -40,7 +39,6 @@ install_package_list() {
       fi
     done
   fi
-  cat "$output" >> "$run_log"
 }
 
 has_candidate() {

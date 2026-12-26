@@ -1,12 +1,16 @@
 download() {
-  curl --proto '=https' --proto-redir '=https' --fail --show-error --silent --location \
+  local meter=--silent
+  if [[ ${3:-} == progress && ${show_download_progress:-false} == true ]]; then
+    meter=--progress-bar
+  fi
+  curl --proto '=https' --proto-redir '=https' --fail --show-error "$meter" --location \
     --retry 2 --connect-timeout 15 --max-time 1200 --output "$2" "$1"
 }
 
 install_deb() {
   local package=$1 url=$2 path="$scratch/$1.deb"
   if installed "$package"; then already_installed; return 0; fi
-  download "$url" "$path" &&
+  download "$url" "$path" progress &&
     [[ $(dpkg-deb -f "$path" Package) == "$package" ]] &&
     apt_install "$path"
 }
@@ -16,7 +20,7 @@ install_appimage() {
   local app_dir="$HOME/.local/opt/$1" desktop="$HOME/.local/share/applications/$1.desktop"
   if command -v "$command" >/dev/null; then already_installed; return 0; fi
   if [[ ! -x "$app_dir/$command.AppImage" ]]; then
-    download "$url" "$scratch/$command.AppImage" || return 1
+    download "$url" "$scratch/$command.AppImage" progress || return 1
     [[ $(file -b "$scratch/$command.AppImage") == ELF* ]] || return 1
     install -D -m 0755 "$scratch/$command.AppImage" "$app_dir/$command.AppImage" || return 1
   fi

@@ -48,10 +48,18 @@ log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/ubuntu-setup"
 mkdir -p "$log_dir"
 run_log=$(mktemp "$log_dir/run.XXXXXXXX.log")
 trap 'print_report; rm -rf -- "$scratch"' EXIT
+show_download_progress=false
+if [[ -t 1 ]]; then show_download_progress=true; fi
+stage_number=0
+mapfile -t vpn_packages < <(read_list packages/vpn.txt)
+stage_total=${#vpn_packages[@]}
+if [[ $1 != --vpn-only ]]; then (( stage_total += 11 )); fi
+
 sudo -v
-while read -r package; do
+for package in "${vpn_packages[@]}"; do
+  show_stage "Offline VPN: $package"
   run_step "Bundled VPN: $package" install_bundled_vpn "$package"
-done < <(read_list packages/vpn.txt)
+done
 
 if [[ $1 == --vpn-only ]]; then
   if (( ${#failures[@]} )); then exit 1; fi
@@ -65,24 +73,31 @@ if [[ $1 == --apply ]]; then
     exit 0
   fi
 fi
+show_stage "Installer prerequisites"
 run_step 'Initial APT index refresh' sudo apt-get update
 failed_before_prerequisites=${#failures[@]}
 run_step 'Installer prerequisites' install_missing_apt ca-certificates curl file jq snapd unzip
 if (( ${#failures[@]} > failed_before_prerequisites )); then exit 1; fi
+show_stage "Volta and the Node.js toolchain"
 setup_volta || exit 1
+show_stage "APT repositories"
 install_vendor_sources
 run_step 'APT index refresh with vendor repositories' sudo apt-get -o APT::Update::Error-Mode=any update
+show_stage "APT packages"
 install_package_list packages/apt.txt
 install_package_list packages/vendor-apt.txt
+show_stage "Docker, databases, and system information"
 run_step 'Docker Engine and Compose' install_docker
 run_step 'MongoDB Community 8.0' install_mongodb
 run_step 'PostgreSQL' install_postgresql
 run_step 'Neofetch or Fastfetch' install_system_info
 
+show_stage "Vendor DEB installers"
 while read -r package url; do
   run_step "Vendor installer: $package" install_deb "$package" "$url"
 done < <(read_list packages/deb-downloads.txt)
 
+show_stage "Snap applications"
 while read -r app channel; do
   if ! snap list "$app" >/dev/null 2>&1; then
     run_step "Snap: $app" sudo snap install "$app" --channel="$channel"
@@ -91,6 +106,7 @@ while read -r app channel; do
   fi
 done < <(read_list packages/snap.txt)
 
+show_stage "pipx and Flatpak applications"
 while read -r app; do
   if ! pipx list --json | jq -e --arg app "$app" '.venvs | has($app)' >/dev/null; then
     run_step "pipx: $app" pipx install "$app"
@@ -110,11 +126,14 @@ if [[ -n $(read_list packages/flatpak.txt) ]]; then
   done < <(read_list packages/flatpak.txt)
 fi
 
+show_stage "AppImages"
 while read -r command label url; do
   run_step "AppImage: $command" install_appimage "$command" "$label" "$url"
 done < <(read_list packages/appimages.txt)
 
+show_stage "Additional Node tools"
 setup_node_tools
+show_stage "Standalone applications"
 run_step 'Neovim' install_neovim
 run_step 'XAMPP' install_xampp
 run_step 'hide.me' install_hideme
