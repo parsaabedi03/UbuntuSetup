@@ -4,28 +4,95 @@ Rebuilds the Ubuntu desktop software inventory on Ubuntu 24.04 or newer, on amd6
 
 ## Install on a fresh Ubuntu desktop
 
+Use a normal desktop account with sudo access. The offline VPN bundles are
+prepared for Ubuntu Desktop 24.04 LTS and 26.04 LTS on amd64.
+
+### 1. Get the project
+
+You can download and extract the [current GitHub ZIP](https://github.com/parsaabedi03/UbuntuSetup/archive/refs/heads/main.zip).
+Open a terminal in the extracted directory. This route works without Git and
+lets you transfer the ZIP to the target machine before setup.
+
+If you prefer to clone, install Git and use an SSH key that has access to the
+repository.
+
 ```bash
 sudo apt update
 sudo apt install -y git
 git clone git@github.com:parsaabedi03/UbuntuSetup.git
 cd UbuntuSetup
+```
+
+### 2. Preview the installation
+
+```bash
+./install.sh --plan
+```
+
+This prints the package manifests and leaves the machine untouched. APT handles
+the dependency order within each package group.
+
+### 3. Install the VPNs
+
+```bash
 ./install.sh --apply
 ```
 
-SSH cloning uses a GitHub SSH key with access to the repository. Use `./install.sh --plan` to review the manifests without changing the machine. Run the installer as your normal desktop user. It calls `sudo` for system changes and downloads packages and installers during the run.
+The script asks for sudo access and attempts the VPNs in this order.
 
-## Install the VPNs first
+1. Cloudflare WARP
+2. Windscribe
+3. Proton VPN Desktop and its bundled CLI
 
-The full setup installs Cloudflare WARP, Windscribe, and Proton VPN in that order, then pauses. Connect the VPN you prefer and press Enter to install the rest. Type `q` to stop at the pause, or run `./install.sh --vpn-only` to stop automatically after the VPN stage. Run `./install.sh --continue` when you are connected and ready to proceed. In noninteractive sessions, `--apply` stops at the pause automatically.
+It uses local DEBs and the matching Ubuntu dependency bundle in `vpn-debs/`,
+with APT downloads disabled for this stage. If a package is missing or the
+machine has a different package baseline, the log records the failure.
 
-The VPN stage uses the verified DEBs in `vpn-debs/` and runs APT with downloads disabled. Ubuntu dependency bundles are selected by release codename and are intended for standard amd64 Ubuntu Desktop installations. A custom or older package baseline may require additional Ubuntu dependencies. If a release has no local bundle, the script reports the missing manifest. Other workstation applications still use their usual online sources.
+To install just the VPNs and exit at the end of this stage, use
+`./install.sh --vpn-only` instead.
 
-Each run prints a summary marking applications as installed, already installed, or failed. The summary includes the error exit code and the last diagnostic line for failures. Full logs are stored in `${XDG_STATE_HOME:-$HOME/.local/state}/ubuntu-setup/`. Rerunning skips installed programs, and the script tries each application even when an earlier application fails.
+### 4. Connect a VPN and continue
+
+When the script pauses, use a second terminal or the desktop to open and
+connect one VPN. Once the connection is ready, return to the installer and
+press **Enter**.
+
+If you typed `q`, used `--vpn-only`, or ran `--apply` without an interactive
+terminal, connect a VPN and resume with:
+
+```bash
+./install.sh --continue
+```
+
+The resume command checks the VPN stage again and skips VPNs that are already
+installed.
+
+### 5. Let the installer finish
+
+The script refreshes Ubuntu's APT indexes and installs any missing installer
+prerequisites. It then sets up the development runtime in this order.
+
+1. Volta
+2. Node.js `26.15.1` through Volta
+3. npm `12.2.3` through Volta
+4. pnpm `11.25.0` through Volta
+
+The runtime phase needs internet access. Once it succeeds, setup continues with
+the remaining APT packages, Docker and databases, vendor DEBs, Snaps, any
+configured pipx and Flatpak apps, AppImages, and the remaining command-line
+tools. If the runtime phase fails, the installer stops and prints the error.
+
+### 6. Review the report
+
+The summary shows what was installed, what was already present, and what failed.
+The full log path is printed at exit. Logs are stored under
+`${XDG_STATE_HOME:-$HOME/.local/state}/ubuntu-setup/`. After fixing any failure,
+rerun `./install.sh --continue`. Open a new terminal to pick up Volta and the
+pnpm shell setting.
 
 ## What it installs
 
 The manifests omit desktop defaults such as Firefox, App Center, Firmware Updater, and Snap Desktop Integration. The installer checks for its own command-line prerequisites and adds only the missing ones.
-
 
 - **Development and databases** — Docker Engine, Buildx, Compose, Docker Desktop, MongoDB Community 8.0, MongoDB Compass, PostgreSQL, Apache, PHP, MySQL, XAMPP, Neovim, Volta, and the optional Node tools in the manifest. After the VPN pause and installer prerequisites, Volta installs Node.js, npm, and pnpm in the order recorded in `packages/volta.txt`. The remaining installs start after those steps succeed. The setup enables Volta’s pnpm feature in the current shell and persists it in Bash startup and any existing or active Zsh startup file.
 - **Desktop software** — Brave, Chrome, VS Code, Cursor, ChatGPT, Claude Desktop, Navicat Premium 16, and the Snap applications in the manifest.
