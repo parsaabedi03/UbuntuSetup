@@ -1,0 +1,143 @@
+apt_install() {
+  sudo env DEBIAN_FRONTEND=noninteractive apt-get install --no-remove -y "$@"
+}
+
+installed() {
+  [[ $(dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null) == installed ]]
+}
+
+install_package_list() {
+  local package
+  local -a pending=()
+  while read -r package; do
+    if ! installed "$package"; then pending+=("$package"); fi
+  done < <(read_list "$1")
+  if (( ${#pending[@]} == 0 )) || apt_install "${pending[@]}"; then return 0; fi
+  for package in "${pending[@]}"; do
+    if ! installed "$package"; then run_step "APT: $package" apt_install "$package"; fi
+  done
+}
+
+has_candidate() {
+  apt-cache policy "$1" | awk '/Candidate:/ && $2 != "(none)" {found=1} END {exit !found}'
+}
+
+# Use only the target release's suite. A failed check leaves that repository out.
+release_available() {
+  curl --proto '=https' --proto-redir '=https' -fsSL --connect-timeout 10 --max-time 25 "$1/dists/$2/InRelease" -o /dev/null
+}
+
+add_repo() {
+  local name=$1 uri=$2 suite=$3 component=$4 key_url=$5
+  local ext=${6:-${key_url##*.}} key_file source_file
+  key_file="/etc/apt/keyrings/ubuntu-setup-$name.$ext"
+  source_file="/etc/apt/sources.list.d/ubuntu-setup-$name.sources"
+  if [[ -e $source_file ]]; then return 0; fi
+  release_available "$uri" "$suite" || return 1
+  download "$key_url" "$scratch/$name.$ext" || return 1
+  sudo install -m 0644 "$scratch/$name.$ext" "$key_file" || return 1
+  printf 'Types: deb\nURIs: %s\nSuites: %s\nComponents: %s\nArchitectures: %s\nSigned-By: %s\n' \
+    "$uri" "$suite" "$component" "$arch" "$key_file" > "$scratch/$name.sources"
+  sudo install -m 0644 "$scratch/$name.sources" "$source_file"
+}
+
+install_source_template() {
+  local file=$1 name target
+  name=${file##*/}
+  target="/etc/apt/sources.list.d/$name"
+  if [[ -e $target ]]; then return 0; fi
+  if [[ $name == cloudflare-client.list ]]; then
+    release_available https://pkg.cloudflareclient.com "$codename" || return 1
+  elif [[ $name == touchegg-ubuntu-stable.sources ]]; then
+    if [[ -e /etc/apt/sources.list.d/touchegg-ubuntu-stable-"$codename".sources ]]; then return 0; fi
+    release_available https://ppa.launchpadcontent.net/touchegg/stable/ubuntu "$codename" || return 0
+  fi
+  sed "s/@CODENAME@/$codename/g" "$file" > "$scratch/$name" || return 1
+  sudo install -m 0644 "$scratch/$name" "$target"
+}
+
+install_vendor_sources() {
+  local file target
+  sudo install -d -m 0755 /etc/apt/keyrings /usr/share/keyrings
+  for file in apt/keys/*; do
+    case ${file##*/} in
+      packages.microsoft.gpg) target=/etc/apt/keyrings ;;
+      *) target=/usr/share/keyrings ;;
+    esac
+    if [[ ! -e "$target/${file##*/}" ]]; then
+      run_step "APT key: ${file##*/}" sudo install -m 0644 "$file" "$target/"
+    fi
+  done
+  for file in apt/sources/*; do
+    run_step "APT source: ${file##*/}" install_source_template "$file"
+  done
+  if [[ ! -e /etc/apt/sources.list.d/brave-browser-release.sources && ! -e /etc/apt/sources.list.d/brave-browser-release.list ]]; then
+    run_step 'Brave repository' install_brave_source
+  fi
+  if [[ ! -e /etc/apt/sources.list.d/docker.sources && ! -e /etc/apt/sources.list.d/docker.list ]]; then
+    add_repo docker https://download.docker.com/linux/ubuntu "$codename" stable https://download.docker.com/linux/ubuntu/gpg asc || true
+  fi
+  if [[ ! -e /etc/apt/sources.list.d/mongodb-org-8.0.list ]]; then
+    add_repo mongodb https://repo.mongodb.org/apt/ubuntu "$codename/mongodb-org/8.0" multiverse https://www.mongodb.org/static/pgp/server-8.0.asc || true
+  fi
+  if [[ ! -e /etc/apt/sources.list.d/pgdg.sources && ! -e /etc/apt/sources.list.d/pgdg.list ]]; then
+    add_repo postgresql https://apt.postgresql.org/pub/repos/apt "$codename-pgdg" main https://www.postgresql.org/media/keys/ACCC4CF8.asc || true
+  fi
+  if [[ ! -e /etc/apt/sources.list.d/cloudflared.list ]]; then
+    run_step 'Cloudflared repository' add_repo cloudflared https://pkg.cloudflare.com/cloudflared any main https://pkg.cloudflare.com/cloudflare-main.gpg
+  fi
+  if [[ ! -e /etc/apt/sources.list.d/ngrok.list ]]; then
+    run_step 'ngrok repository' add_repo ngrok https://ngrok-agent.s3.amazonaws.com bookworm main https://ngrok-agent.s3.amazonaws.com/ngrok.asc
+  fi
+  if [[ ! -e /etc/apt/sources.list.d/v2raya.list ]]; then
+    add_repo v2raya https://apt.v2raya.org v2raya main https://apt.v2raya.org/key/public-key.asc || true
+  fi
+}
+
+install_brave_source() {
+  local base=https://brave-browser-apt-release.s3.brave.com
+  download "$base/brave-browser-archive-keyring.gpg" "$scratch/brave.gpg" &&
+    download "$base/brave-browser.sources" "$scratch/brave.sources" &&
+    sudo install -m 0644 "$scratch/brave.gpg" /usr/share/keyrings/brave-browser-archive-keyring.gpg &&
+    sudo install -m 0644 "$scratch/brave.sources" /etc/apt/sources.list.d/brave-browser-release.sources
+}
+
+install_docker() {
+  if has_candidate docker-ce; then
+    apt_install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  else
+    printf 'Using Ubuntu Docker packages for %s.\n' "$codename"
+    apt_install docker.io docker-buildx docker-compose-v2
+  fi
+}
+
+install_postgresql() {
+  if has_candidate postgresql-18; then
+    apt_install postgresql-18
+  else
+    printf 'Using the Ubuntu PostgreSQL version for %s.\n' "$codename"
+    apt_install postgresql
+  fi
+}
+
+install_mongodb() {
+  local name=ubuntu-setup-mongodb
+  if installed mongodb-org; then return 0; fi
+  if sudo docker --context default container inspect "$name" >/dev/null 2>&1; then
+    sudo docker --context default start "$name"
+  elif has_candidate mongodb-org; then
+    apt_install mongodb-org
+  else
+    printf 'Using the MongoDB Community 8.0 container for %s.\n' "$codename"
+    sudo docker --context default run -d --name "$name" --restart unless-stopped \
+      -p 127.0.0.1:27017:27017 -v "$name:/data/db" mongodb/mongodb-community-server:8.0-ubi9
+  fi
+}
+
+install_system_info() {
+  if has_candidate neofetch; then
+    apt_install neofetch
+  else
+    apt_install fastfetch
+  fi
+}

@@ -1,0 +1,43 @@
+# UbuntuSetup
+
+Rebuilds the Ubuntu desktop software inventory on Ubuntu 24.04 or newer, on amd64. It uses the current Ubuntu codename for release-specific repositories. Ubuntu 24.04 LTS and 26.04 LTS are the primary targets. The full desktop requires a supported Ubuntu release and compatible packages from each vendor.
+
+## Install on a fresh Ubuntu desktop
+
+```bash
+sudo apt update
+sudo apt install -y git
+git clone git@github.com:parsaabedi03/UbuntuSetup.git
+cd UbuntuSetup
+./install.sh --apply
+```
+
+SSH cloning uses a GitHub SSH key with access to the repository. Use `./install.sh --plan` to review the manifests without changing the machine. Run the installer as your normal desktop user. It calls `sudo` for system changes and downloads packages and installers during the run.
+
+## What it installs
+
+- **Development and databases** — Docker Engine, Buildx, Compose, Docker Desktop, MongoDB Community 8.0, MongoDB Compass, PostgreSQL, Apache, PHP, MySQL, XAMPP, Neovim, Volta, and the Node tools in the manifest.
+- **Desktop software** — Brave, Chrome, VS Code, Cursor, ChatGPT, Claude Desktop, LM Studio, Navicat Premium 16, Outline Manager, and the Snap applications in the manifest.
+- **Networking tools** — Cloudflare WARP, cloudflared, ngrok, Proton VPN, Windscribe, hide.me, WireGuard, Xray, v2rayA, and v2rayN.
+
+APT uses signed repositories with scoped keys. The installer downloads vendor DEBs and AppImages automatically. Navicat still requires an active license. Docker Desktop may need KVM access and first-launch license acceptance. VPN clients and cloud tools may require sign-in, enrollment, or tokens. Check the vendor requirements for [Docker Desktop](https://docs.docker.com/desktop/setup/install/linux/ubuntu/) and [LM Studio](https://lmstudio.ai/docs/app/system-requirements) on the target hardware.
+
+### Distribution differences
+
+- **Docker Engine** uses Docker's repository when it publishes packages for the target release. Otherwise the script tries Ubuntu's Docker, Buildx, and Compose packages. Docker Desktop uses the vendor DEB. [Docker Engine documentation](https://docs.docker.com/engine/install/ubuntu/)
+- **MongoDB** uses the native 8.0 packages when available. The fallback is a MongoDB Community 8.0 container on the system Docker engine with a persistent named volume and a port bound to `127.0.0.1:27017`. This fallback is intended for local development. [MongoDB platform support](https://www.mongodb.com/docs/community-platform-support/) · [MongoDB Docker documentation](https://www.mongodb.com/docs/manual/administration/install-community-docker/)
+- **PostgreSQL** prefers version 18 through PGDG and uses the Ubuntu package if version 18 is unavailable. [PostgreSQL Ubuntu downloads](https://www.postgresql.org/download/linux/ubuntu/)
+- The installer reports unavailable packages and failed steps, exits with a nonzero status if any remain, and can be rerun after resolving the cause. Restart your shell to pick up Volta and the user executable directory.
+
+XAMPP and the system Apache/MySQL packages are installed side by side. Start the XAMPP stack only when the ports it needs are available. Application data, VPN profiles, browser sessions, private keys, and the machine-specific scripts found on the source system should be restored separately from your own backup.
+
+## Update the inventory
+
+`packages/apt-inventory.txt` records the original 133 manually marked APT packages for reference. Edit `packages/apt.txt` to change what gets restored. The other files in `packages/` list vendor packages, DEB download URLs, AppImages, Snaps, Flatpaks, pipx apps, and Volta tools. Release-specific repository definitions are in `scripts/apt.sh` and `apt/sources/`.
+
+```bash
+apt-mark showmanual > packages/apt-inventory.txt
+git add packages
+git commit -m "Update workstation package manifest"
+git push
+```

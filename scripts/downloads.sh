@@ -1,0 +1,96 @@
+download() {
+  curl --proto '=https' --proto-redir '=https' --fail --show-error --silent --location \
+    --retry 2 --connect-timeout 15 --max-time 1200 --output "$2" "$1"
+}
+
+install_deb() {
+  local package=$1 url=$2 path="$scratch/$1.deb"
+  if installed "$package"; then return 0; fi
+  download "$url" "$path" &&
+    [[ $(dpkg-deb -f "$path" Package) == "$package" ]] &&
+    apt_install "$path"
+}
+
+install_appimage() {
+  local command=$1 label=${2//_/ } url=$3
+  local app_dir="$HOME/.local/opt/$1" desktop="$HOME/.local/share/applications/$1.desktop"
+  if [[ ! -x "$app_dir/$command.AppImage" ]]; then
+    download "$url" "$scratch/$command.AppImage" || return 1
+    [[ $(file -b "$scratch/$command.AppImage") == ELF* ]] || return 1
+    install -D -m 0755 "$scratch/$command.AppImage" "$app_dir/$command.AppImage" || return 1
+  fi
+  mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications" || return 1
+  if [[ ! -e "$HOME/.local/bin/$command" ]]; then
+    ln -s "$app_dir/$command.AppImage" "$HOME/.local/bin/$command" || return 1
+  fi
+  if [[ ! -e $desktop ]]; then
+    printf '[Desktop Entry]\nType=Application\nName=%s\nExec="%s"\nTerminal=false\n' \
+      "$label" "$app_dir/$command.AppImage" > "$desktop"
+  fi
+}
+
+install_neovim() {
+  if command -v nvim >/dev/null; then return 0; fi
+  local target="$HOME/.local/opt/nvim-linux-x86_64"
+  download https://github.com/neovim/neovim/releases/latest/download/nvim-linux-x86_64.tar.gz "$scratch/nvim.tar.gz" &&
+    tar -xzf "$scratch/nvim.tar.gz" -C "$scratch" &&
+    mkdir -p "$HOME/.local/opt" "$HOME/.local/bin" &&
+    mv -T "$scratch/nvim-linux-x86_64" "$target" &&
+    ln -s "$target/bin/nvim" "$HOME/.local/bin/nvim"
+}
+
+install_xampp() {
+  if [[ -x /opt/lampp/lampp ]]; then return 0; fi
+  local url=https://downloads.sourceforge.net/project/xampp/XAMPP%20Linux/8.2.37/xampp-linux-x64-8.2.37-0-installer.run
+  download "$url" "$scratch/xampp.run" &&
+    [[ $(file -b "$scratch/xampp.run") == ELF* ]] &&
+    chmod 0755 "$scratch/xampp.run" &&
+    sudo "$scratch/xampp.run" --mode unattended --unattendedmodeui none &&
+    [[ -x /opt/lampp/lampp ]]
+}
+
+install_hideme() {
+  if [[ -x /opt/hide.me/hide.me ]]; then return 0; fi
+  local installer url
+  url=$(curl --proto '=https' -fsSL --max-time 30 https://api.github.com/repos/eventure/hide.client.linux/releases/latest |
+    jq -er '[.assets[] | select(.name | test("^hide\\.me-linux-amd64-.*\\.tar\\.gz$")) | .browser_download_url] | if length == 1 then .[0] else empty end') ||
+    return 1
+  download "$url" "$scratch/hideme.tar.gz" &&
+    mkdir "$scratch/hideme" &&
+    tar -xzf "$scratch/hideme.tar.gz" -C "$scratch/hideme" || return 1
+  installer=$(find "$scratch/hideme" -type f -name install.sh -print -quit)
+  [[ -n $installer ]] && (cd -- "$(dirname -- "$installer")" && sudo bash ./install.sh)
+}
+
+install_xray() {
+  if command -v xray >/dev/null; then return 0; fi
+  if has_candidate xray; then apt_install xray && return 0; fi
+  download https://github.com/XTLS/Xray-core/releases/latest/download/Xray-linux-64.zip "$scratch/xray.zip" &&
+    unzip -q "$scratch/xray.zip" -d "$scratch/xray" &&
+    sudo install -d -m 0755 /usr/local/share/xray &&
+    sudo install -m 0644 "$scratch/xray/"{geoip.dat,geosite.dat} /usr/local/share/xray/ &&
+    sudo install -m 0755 "$scratch/xray/xray" /usr/local/bin/xray
+}
+
+install_v2raya() {
+  if command -v v2raya >/dev/null || snap list v2raya >/dev/null 2>&1; then return 0; fi
+  if has_candidate v2raya; then apt_install v2raya && return 0; fi
+  if install_deb v2raya https://github.com/v2rayA/v2rayA/releases/download/v2.5.18/installer_debian_x64_2.5.18.deb; then
+    return 0
+  fi
+  sudo snap install v2raya
+}
+
+setup_volta() {
+  export VOLTA_HOME="${VOLTA_HOME:-$HOME/.volta}"
+  export PATH="$VOLTA_HOME/bin:$PATH"
+  export VOLTA_FEATURE_PNPM=1
+  if [[ ! -x "$VOLTA_HOME/bin/volta" ]]; then
+    download https://get.volta.sh "$scratch/volta.sh" &&
+      bash "$scratch/volta.sh" || return 1
+  fi
+  local tool
+  while read -r tool; do
+    run_step "Volta: $tool" "$VOLTA_HOME/bin/volta" install "$tool"
+  done < <(read_list packages/volta.txt)
+}
