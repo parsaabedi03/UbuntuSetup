@@ -1,0 +1,4 @@
+# Install these in order so the package managers use the selected Node runtime.
+node@26.15.1
+npm@12.2.3
+pnpm@11.25.0

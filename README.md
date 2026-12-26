@@ -27,7 +27,7 @@ Each run prints a summary marking applications as installed, already installed, 
 The manifests omit desktop defaults such as Firefox, App Center, Firmware Updater, and Snap Desktop Integration. The installer checks for its own command-line prerequisites and adds only the missing ones.
 
 
-- **Development and databases** — Docker Engine, Buildx, Compose, Docker Desktop, MongoDB Community 8.0, MongoDB Compass, PostgreSQL, Apache, PHP, MySQL, XAMPP, Neovim, Volta, and the optional Node tools in the manifest. The Node tools use an existing working npm installation and are skipped when npm is unavailable.
+- **Development and databases** — Docker Engine, Buildx, Compose, Docker Desktop, MongoDB Community 8.0, MongoDB Compass, PostgreSQL, Apache, PHP, MySQL, XAMPP, Neovim, Volta, and the optional Node tools in the manifest. After the VPN pause and installer prerequisites, Volta installs Node.js, npm, and pnpm in the order recorded in `packages/volta.txt`. The remaining installs start after those steps succeed. The setup enables Volta’s pnpm feature in the current shell and persists it in Bash startup and any existing or active Zsh startup file.
 - **Desktop software** — Brave, Chrome, VS Code, Cursor, ChatGPT, Claude Desktop, Navicat Premium 16, and the Snap applications in the manifest.
 - **Networking tools** — Cloudflare WARP, cloudflared, ngrok, Proton VPN, Windscribe, hide.me, WireGuard, Xray, and v2rayN.
 
@@ -52,7 +52,7 @@ prerequisites and the files to review before committing the refresh.
 
 ## Update the inventory
 
-`packages/apt-inventory.txt` records the original 133 manually marked APT packages for reference. Edit `packages/apt.txt` to change what gets restored. The other files in `packages/` list vendor packages, DEB download URLs, AppImages, Snaps, Flatpaks, pipx apps, and Node tools. Release-specific repository definitions are in `scripts/apt.sh` and `apt/sources/`.
+`packages/apt-inventory.txt` records the original 133 manually marked APT packages for reference. Edit `packages/apt.txt` to change what gets restored. The other files in `packages/` list vendor packages, DEB download URLs, AppImages, Snaps, Flatpaks, pipx apps, Volta runtime versions, and Node tools. Release-specific repository definitions are in `scripts/apt.sh` and `apt/sources/`.
 
 ```bash
 apt-mark showmanual > packages/apt-inventory.txt

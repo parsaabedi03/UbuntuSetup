@@ -80,6 +80,46 @@ install_volta_runtime() {
     [[ -x "$VOLTA_HOME/bin/volta" ]]
 }
 
+install_volta_tool() {
+  local spec=$1 command=${1%@*} version=${1##*@} current
+  current=$(cd "$scratch" && "$VOLTA_HOME/bin/$command" --version 2>/dev/null) || current=
+  if [[ ${current#v} == "$version" ]]; then
+    already_installed
+    return 0
+  fi
+  (cd "$scratch" && "$VOLTA_HOME/bin/volta" install "$spec")
+}
+
+persist_volta_pnpm() {
+  local startup setting='export VOLTA_FEATURE_PNPM=1' changed=false
+  for startup in "$HOME/.bashrc" "$HOME/.zshrc"; do
+    if [[ $startup == "$HOME/.zshrc" && ! -f $startup && ${SHELL##*/} != zsh ]]; then
+      continue
+    fi
+    if ! grep -Fxq "$setting" "$startup" 2>/dev/null; then
+      printf '\n%s\n' "$setting" >> "$startup" || return 1
+      changed=true
+    fi
+  done
+  if [[ $changed == false ]]; then already_installed; fi
+}
+
+setup_volta() {
+  export VOLTA_HOME="${VOLTA_HOME:-$HOME/.volta}"
+  export VOLTA_FEATURE_PNPM=1
+  export PATH="$VOLTA_HOME/bin:$PATH"
+
+  local tool failures_before=${#failures[@]}
+  run_step Volta install_volta_runtime
+  if (( ${#failures[@]} > failures_before )); then return 1; fi
+  while read -r tool; do
+    run_step "Volta: $tool" install_volta_tool "$tool"
+    if (( ${#failures[@]} > failures_before )); then return 1; fi
+  done < <(read_list packages/volta.txt)
+  run_step 'Volta pnpm shell configuration' persist_volta_pnpm
+  (( ${#failures[@]} == failures_before ))
+}
+
 setup_node_tools() {
   local npm_binary tool name version current prefix="$HOME/.local"
   local installed_tools=
@@ -107,5 +147,4 @@ setup_node_tools() {
       fi
     fi
   done < <(read_list packages/node-tools.txt)
-  run_step Volta install_volta_runtime
 }

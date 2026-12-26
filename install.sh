@@ -12,7 +12,7 @@ if (( $# > 1 )); then
 fi
 case "${1:---plan}" in
   --plan)
-    for manifest in vpn apt vendor-apt deb-downloads snap pipx flatpak appimages node-tools; do
+    for manifest in vpn volta apt vendor-apt deb-downloads snap pipx flatpak appimages node-tools; do
       printf '\n[%s]\n' "$manifest"
       read_list "packages/$manifest.txt"
     done
@@ -69,6 +69,7 @@ run_step 'Initial APT index refresh' sudo apt-get update
 failed_before_prerequisites=${#failures[@]}
 run_step 'Installer prerequisites' install_missing_apt ca-certificates curl file jq snapd unzip
 if (( ${#failures[@]} > failed_before_prerequisites )); then exit 1; fi
+setup_volta || exit 1
 install_vendor_sources
 run_step 'APT index refresh with vendor repositories' sudo apt-get -o APT::Update::Error-Mode=any update
 install_package_list packages/apt.txt
