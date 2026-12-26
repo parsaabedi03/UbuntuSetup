@@ -1,8 +1,4 @@
-firefox stable
-firmware-updater stable
 mysql-workbench-community stable
 postman stable
-snap-store stable
-snapd-desktop-integration stable
 telegram-desktop stable
 thunderbird stable

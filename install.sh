@@ -51,7 +51,7 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 sudo -v
 run_step 'Initial APT index refresh' sudo apt-get update
-apt_install ca-certificates curl file jq unzip
+install_missing_apt ca-certificates curl file jq snapd unzip
 install_vendor_sources
 run_step 'APT index refresh with vendor repositories' sudo apt-get -o APT::Update::Error-Mode=any update
 install_package_list packages/apt.txt
@@ -72,13 +72,17 @@ while read -r app channel; do
 done < <(read_list packages/snap.txt)
 
 while read -r app; do
-  run_step "pipx: $app" pipx install "$app"
+  if ! pipx list --json | jq -e --arg app "$app" '.venvs | has($app)' >/dev/null; then
+    run_step "pipx: $app" pipx install "$app"
+  fi
 done < <(read_list packages/pipx.txt)
 
 if [[ -n $(read_list packages/flatpak.txt) ]]; then
   run_step 'Flatpak: Flathub' flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
   while read -r remote app; do
-    run_step "Flatpak: $app" flatpak install --user --noninteractive "$remote" "$app"
+    if ! flatpak info --user "$app" >/dev/null 2>&1 && ! flatpak info --system "$app" >/dev/null 2>&1; then
+      run_step "Flatpak: $app" flatpak install --user --noninteractive "$remote" "$app"
+    fi
   done < <(read_list packages/flatpak.txt)
 fi
 

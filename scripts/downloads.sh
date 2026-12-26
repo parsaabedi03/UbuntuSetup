@@ -14,6 +14,7 @@ install_deb() {
 install_appimage() {
   local command=$1 label=${2//_/ } url=$3
   local app_dir="$HOME/.local/opt/$1" desktop="$HOME/.local/share/applications/$1.desktop"
+  if command -v "$command" >/dev/null; then return 0; fi
   if [[ ! -x "$app_dir/$command.AppImage" ]]; then
     download "$url" "$scratch/$command.AppImage" || return 1
     [[ $(file -b "$scratch/$command.AppImage") == ELF* ]] || return 1
@@ -89,8 +90,11 @@ setup_volta() {
     download https://get.volta.sh "$scratch/volta.sh" &&
       bash "$scratch/volta.sh" || return 1
   fi
-  local tool
+  local tool installed_tools
+  installed_tools=$("$VOLTA_HOME/bin/volta" list all) || return 1
   while read -r tool; do
-    run_step "Volta: $tool" "$VOLTA_HOME/bin/volta" install "$tool"
+    if ! awk -v tool="$tool" '$2 == tool {found=1} END {exit !found}' <<< "$installed_tools"; then
+      run_step "Volta: $tool" "$VOLTA_HOME/bin/volta" install "$tool"
+    fi
   done < <(read_list packages/volta.txt)
 }

@@ -6,6 +6,15 @@ installed() {
   [[ $(dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null) == installed ]]
 }
 
+install_missing_apt() {
+  local package
+  local -a pending=()
+  for package in "$@"; do
+    if ! installed "$package"; then pending+=("$package"); fi
+  done
+  if (( ${#pending[@]} )); then apt_install "${pending[@]}"; fi
+}
+
 install_package_list() {
   local package
   local -a pending=()
@@ -103,15 +112,21 @@ install_brave_source() {
 }
 
 install_docker() {
-  if has_candidate docker-ce; then
-    apt_install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  if installed docker.io; then
+    install_missing_apt docker-buildx docker-compose-v2
+  elif installed docker-ce || has_candidate docker-ce; then
+    install_missing_apt docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   else
     printf 'Using Ubuntu Docker packages for %s.\n' "$codename"
-    apt_install docker.io docker-buildx docker-compose-v2
+    install_missing_apt docker.io docker-buildx docker-compose-v2
   fi
 }
 
 install_postgresql() {
+  local package package_status
+  while read -r package package_status; do
+    if [[ $package =~ ^postgresql-[0-9]+$ && $package_status == installed ]]; then return 0; fi
+  done < <(dpkg-query -W -f='${Package} ${db:Status-Status}\n' 'postgresql-[0-9]*' 2>/dev/null || true)
   if has_candidate postgresql-18; then
     apt_install postgresql-18
   else
@@ -124,7 +139,7 @@ install_mongodb() {
   local name=ubuntu-setup-mongodb
   if installed mongodb-org; then return 0; fi
   if sudo docker --context default container inspect "$name" >/dev/null 2>&1; then
-    sudo docker --context default start "$name"
+    return 0
   elif has_candidate mongodb-org; then
     apt_install mongodb-org
   else
@@ -135,6 +150,7 @@ install_mongodb() {
 }
 
 install_system_info() {
+  if command -v neofetch >/dev/null || command -v fastfetch >/dev/null; then return 0; fi
   if has_candidate neofetch; then
     apt_install neofetch
   else
