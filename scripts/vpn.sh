@@ -41,12 +41,13 @@ install_bundled_vpn() {
   vpn_collect_debs "$dependency_bundle" || return 1
   # APT acquires local DEBs through its file method. Isolate repository
   # indexes to allow those files while preventing any mirror download.
-  local offline_lists="$scratch/vpn-apt-lists"
-  mkdir -p "$offline_lists" || return 1
+  local offline="$scratch/vpn-apt"
+  mkdir -p "$offline/lists" "$offline/sources.list.d" || return 1
+  : > "$offline/sources.list" || return 1
   apt_install --no-install-recommends \
-    -o Dir::Etc::sourcelist=/dev/null \
-    -o Dir::Etc::sourceparts=- \
-    -o "Dir::State::lists=$offline_lists" \
+    -o "Dir::Etc::sourcelist=$offline/sources.list" \
+    -o "Dir::Etc::sourceparts=$offline/sources.list.d" \
+    -o "Dir::State::lists=$offline/lists" \
     -o Dir::Cache::pkgcache= \
     -o Dir::Cache::srcpkgcache= \
     "${installers[@]}"

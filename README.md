@@ -46,7 +46,10 @@ The script asks for sudo access and attempts the VPNs in this order.
 
 It uses local DEBs and the matching Ubuntu dependency bundle in `vpn-debs/`,
 with network APT sources disabled for this stage. If a package is missing or the
-machine has a different package baseline, the log records the failure.
+machine has a different package baseline, the log records the failure. If
+another APT process holds the installation lock, the installer waits up to two
+minutes per attempt. If it times out, let the other package operation finish
+and rerun the installer.
 
 To install just the VPNs and exit at the end of this stage, use
 `./install.sh --vpn-only` instead.

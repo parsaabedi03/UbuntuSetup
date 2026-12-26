@@ -1,5 +1,5 @@
 apt_install() {
-  sudo env DEBIAN_FRONTEND=noninteractive apt-get install --no-remove -y "$@"
+  sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 install --no-remove -y "$@"
 }
 
 installed() {
