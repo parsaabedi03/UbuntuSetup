@@ -73,15 +73,6 @@ install_xray() {
     sudo install -m 0755 "$scratch/xray/xray" /usr/local/bin/xray
 }
 
-install_v2raya() {
-  if command -v v2raya >/dev/null || snap list v2raya >/dev/null 2>&1; then return 0; fi
-  if has_candidate v2raya; then apt_install v2raya && return 0; fi
-  if install_deb v2raya https://github.com/v2rayA/v2rayA/releases/download/v2.5.18/installer_debian_x64_2.5.18.deb; then
-    return 0
-  fi
-  sudo snap install v2raya
-}
-
 setup_volta() {
   export VOLTA_HOME="${VOLTA_HOME:-$HOME/.volta}"
   export PATH="$VOLTA_HOME/bin:$PATH"

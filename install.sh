@@ -16,7 +16,7 @@ case "${1:---plan}" in
       printf '\n[%s]\n' "$manifest"
       read_list "packages/$manifest.txt"
     done
-    printf '\nAdditional installers: Docker Engine, MongoDB Community, PostgreSQL, Neovim, XAMPP, hide.me, Xray, v2rayA, Neofetch or Fastfetch.\n'
+    printf '\nAdditional installers: Docker Engine, MongoDB Community, PostgreSQL, Neovim, XAMPP, hide.me, Xray, Neofetch or Fastfetch.\n'
     exit 0
     ;;
   --apply) ;;
@@ -95,7 +95,6 @@ run_step 'Neovim' install_neovim
 run_step 'XAMPP' install_xampp
 run_step 'hide.me' install_hideme
 run_step 'Xray' install_xray
-run_step 'v2rayA' install_v2raya
 
 if (( ${#failures[@]} )); then
   printf '\nPending or failed steps:\n' >&2

@@ -20,10 +20,10 @@ The manifests omit desktop defaults such as Firefox, App Center, Firmware Update
 
 
 - **Development and databases** — Docker Engine, Buildx, Compose, Docker Desktop, MongoDB Community 8.0, MongoDB Compass, PostgreSQL, Apache, PHP, MySQL, XAMPP, Neovim, Volta, and the Node tools in the manifest.
-- **Desktop software** — Brave, Chrome, VS Code, Cursor, ChatGPT, Claude Desktop, LM Studio, Navicat Premium 16, Outline Manager, and the Snap applications in the manifest.
-- **Networking tools** — Cloudflare WARP, cloudflared, ngrok, Proton VPN, Windscribe, hide.me, WireGuard, Xray, v2rayA, and v2rayN.
+- **Desktop software** — Brave, Chrome, VS Code, Cursor, ChatGPT, Claude Desktop, Navicat Premium 16, Outline Manager, and the Snap applications in the manifest.
+- **Networking tools** — Cloudflare WARP, cloudflared, ngrok, Proton VPN, Windscribe, hide.me, WireGuard, Xray, and v2rayN.
 
-APT uses signed repositories with scoped keys. The installer downloads vendor DEBs and AppImages automatically. Navicat still requires an active license. Docker Desktop may need KVM access and first-launch license acceptance. VPN clients and cloud tools may require sign-in, enrollment, or tokens. Check the vendor requirements for [Docker Desktop](https://docs.docker.com/desktop/setup/install/linux/ubuntu/) and [LM Studio](https://lmstudio.ai/docs/app/system-requirements) on the target hardware.
+APT uses signed repositories with scoped keys. The installer downloads vendor DEBs and AppImages automatically. Navicat still requires an active license. Docker Desktop may need KVM access and first-launch license acceptance. VPN clients and cloud tools may require sign-in, enrollment, or tokens. Check the vendor requirements for [Docker Desktop](https://docs.docker.com/desktop/setup/install/linux/ubuntu/) on the target hardware.
 
 ### Distribution differences
 

@@ -98,9 +98,6 @@ install_vendor_sources() {
   if [[ ! -e /etc/apt/sources.list.d/ngrok.list ]]; then
     run_step 'ngrok repository' add_repo ngrok https://ngrok-agent.s3.amazonaws.com bookworm main https://ngrok-agent.s3.amazonaws.com/ngrok.asc
   fi
-  if [[ ! -e /etc/apt/sources.list.d/v2raya.list ]]; then
-    add_repo v2raya https://apt.v2raya.org v2raya main https://apt.v2raya.org/key/public-key.asc || true
-  fi
 }
 
 install_brave_source() {
