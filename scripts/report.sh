@@ -1,6 +1,7 @@
 record_status() {
   local status=$1 label=$2 detail=${3:-}
   results+=("$status | $label${detail:+ | $detail}")
+  printf '  %s | %s%s\n' "$status" "$label" "${detail:+ | $detail}"
   if [[ $status == FAILED ]]; then failures+=("$label"); fi
 }
 

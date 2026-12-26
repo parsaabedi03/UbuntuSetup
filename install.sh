@@ -74,7 +74,7 @@ if [[ $1 == --apply ]]; then
   fi
 fi
 show_stage "Installer prerequisites"
-run_step 'Initial APT index refresh' sudo apt-get update
+run_step 'Initial APT index refresh' apt_with_progress update
 failed_before_prerequisites=${#failures[@]}
 run_step 'Installer prerequisites' install_missing_apt ca-certificates curl file jq snapd unzip
 if (( ${#failures[@]} > failed_before_prerequisites )); then exit 1; fi
@@ -82,7 +82,7 @@ show_stage "Volta and the Node.js toolchain"
 setup_volta || exit 1
 show_stage "APT repositories"
 install_vendor_sources
-run_step 'APT index refresh with vendor repositories' sudo apt-get -o APT::Update::Error-Mode=any update
+run_step 'APT index refresh with vendor repositories' apt_with_progress -o APT::Update::Error-Mode=any update
 show_stage "APT packages"
 install_package_list packages/apt.txt
 install_package_list packages/vendor-apt.txt

@@ -1,7 +1,8 @@
 download() {
   local meter=--silent
-  if [[ ${3:-} == progress && ${show_download_progress:-false} == true ]]; then
-    meter=--progress-bar
+  if [[ ${3:-} == progress ]]; then
+    printf '  Downloading %s…\n' "${2##*/}"
+    if [[ ${show_download_progress:-false} == true ]]; then meter=--progress-bar; fi
   fi
   curl --proto '=https' --proto-redir '=https' --fail --show-error "$meter" --location \
     --retry 2 --connect-timeout 15 --max-time 1200 --output "$2" "$1"
@@ -10,9 +11,14 @@ download() {
 install_deb() {
   local package=$1 url=$2 path="$scratch/$1.deb"
   if installed "$package"; then already_installed; return 0; fi
-  download "$url" "$path" progress &&
-    [[ $(dpkg-deb -f "$path" Package) == "$package" ]] &&
-    apt_install "$path"
+  download "$url" "$path" progress || return 1
+  printf '  Checking %s package metadata…\n' "$package"
+  if [[ $(dpkg-deb -f "$path" Package) != "$package" ]]; then
+    printf 'Unexpected package name in %s\n' "${path##*/}" >&2
+    return 1
+  fi
+  printf '  Installing %s with APT…\n' "$package"
+  apt_install "$path"
 }
 
 install_appimage() {
@@ -21,9 +27,14 @@ install_appimage() {
   if command -v "$command" >/dev/null; then already_installed; return 0; fi
   if [[ ! -x "$app_dir/$command.AppImage" ]]; then
     download "$url" "$scratch/$command.AppImage" progress || return 1
-    [[ $(file -b "$scratch/$command.AppImage") == ELF* ]] || return 1
+    if [[ $(file -b "$scratch/$command.AppImage") != ELF* ]]; then
+      printf 'The downloaded file for %s is not an executable AppImage.\n' "$label" >&2
+      return 1
+    fi
+    printf '  Installing %s AppImage…\n' "$label"
     install -D -m 0755 "$scratch/$command.AppImage" "$app_dir/$command.AppImage" || return 1
   fi
+  printf '  Setting up the launcher for %s…\n' "$label"
   mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications" || return 1
   if [[ ! -e "$HOME/.local/bin/$command" ]]; then
     ln -s "$app_dir/$command.AppImage" "$HOME/.local/bin/$command" || return 1

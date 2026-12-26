@@ -1,5 +1,28 @@
+apt_with_progress() {
+  sudo env DEBIAN_FRONTEND=noninteractive apt-get -o APT::Status-Fd=1 "$@" 2>&1 |
+    awk '
+      /^(dlstatus|pmstatus):/ && match($0, /:[0-9]+([.][0-9]+)?:/) {
+        type = $0 ~ /^dlstatus:/ ? "Download" : "Install"
+        percent = int(substr($0, RSTART+1, RLENGTH-2))
+        detail = substr($0, RSTART+RLENGTH)
+        if (type != previous_type || percent < previous_percent ||
+            (percent == 100 && previous_percent != 100) ||
+            (type == "Install" && detail != previous_detail) ||
+            percent >= previous_percent + 5) {
+          printf "  %-8s %3d%%  %s\n", type, percent, detail
+          fflush()
+          previous_type = type
+          previous_percent = percent
+          previous_detail = detail
+        }
+        next
+      }
+      { print; fflush() }
+    '
+}
+
 apt_install() {
-  sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 install --no-remove -y "$@"
+  apt_with_progress -o DPkg::Lock::Timeout=120 install --no-remove -y "$@"
 }
 
 installed() {

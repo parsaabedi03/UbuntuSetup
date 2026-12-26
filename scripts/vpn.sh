@@ -44,6 +44,7 @@ install_bundled_vpn() {
   local offline="$scratch/vpn-apt"
   mkdir -p "$offline/lists" "$offline/sources.list.d" || return 1
   : > "$offline/sources.list" || return 1
+  printf '  Installing %s from local packages…\n' "$package"
   apt_install --no-install-recommends \
     -o "Dir::Etc::sourcelist=$offline/sources.list" \
     -o "Dir::Etc::sourceparts=$offline/sources.list.d" \
