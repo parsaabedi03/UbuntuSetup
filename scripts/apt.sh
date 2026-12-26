@@ -12,19 +12,35 @@ install_missing_apt() {
   for package in "$@"; do
     if ! installed "$package"; then pending+=("$package"); fi
   done
-  if (( ${#pending[@]} )); then apt_install "${pending[@]}"; fi
+  if (( ${#pending[@]} )); then apt_install "${pending[@]}"; else already_installed; fi
 }
 
 install_package_list() {
   local package
   local -a pending=()
+  local output
   while read -r package; do
-    if ! installed "$package"; then pending+=("$package"); fi
+    if installed "$package"; then
+      record_status 'ALREADY INSTALLED' "APT: $package"
+    else
+      pending+=("$package")
+    fi
   done < <(read_list "$1")
-  if (( ${#pending[@]} == 0 )) || apt_install "${pending[@]}"; then return 0; fi
-  for package in "${pending[@]}"; do
-    if ! installed "$package"; then run_step "APT: $package" apt_install "$package"; fi
-  done
+  if (( ${#pending[@]} == 0 )); then return 0; fi
+  output=$(mktemp "$scratch/apt.XXXXXXXX")
+  if apt_install "${pending[@]}" >"$output" 2>&1; then
+    for package in "${pending[@]}"; do record_status INSTALLED "APT: $package"; done
+  else
+    cat "$output" >&2
+    for package in "${pending[@]}"; do
+      if installed "$package"; then
+        record_status INSTALLED "APT: $package"
+      else
+        run_step "APT: $package" apt_install "$package"
+      fi
+    done
+  fi
+  cat "$output" >> "$run_log"
 }
 
 has_candidate() {
@@ -120,7 +136,7 @@ install_docker() {
 install_postgresql() {
   local package package_status
   while read -r package package_status; do
-    if [[ $package =~ ^postgresql-[0-9]+$ && $package_status == installed ]]; then return 0; fi
+    if [[ $package =~ ^postgresql-[0-9]+$ && $package_status == installed ]]; then already_installed; return 0; fi
   done < <(dpkg-query -W -f='${Package} ${db:Status-Status}\n' 'postgresql-[0-9]*' 2>/dev/null || true)
   if has_candidate postgresql-18; then
     apt_install postgresql-18
@@ -132,9 +148,9 @@ install_postgresql() {
 
 install_mongodb() {
   local name=ubuntu-setup-mongodb
-  if installed mongodb-org; then return 0; fi
+  if installed mongodb-org; then already_installed; return 0; fi
   if sudo docker --context default container inspect "$name" >/dev/null 2>&1; then
-    return 0
+    already_installed
   elif has_candidate mongodb-org; then
     apt_install mongodb-org
   else
@@ -145,7 +161,7 @@ install_mongodb() {
 }
 
 install_system_info() {
-  if command -v neofetch >/dev/null || command -v fastfetch >/dev/null; then return 0; fi
+  if command -v neofetch >/dev/null || command -v fastfetch >/dev/null; then already_installed; return 0; fi
   if has_candidate neofetch; then
     apt_install neofetch
   else

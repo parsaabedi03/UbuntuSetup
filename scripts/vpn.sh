@@ -1,21 +1,36 @@
-install_bundled_vpn() {
-  local package=$1 bundle="vpn-debs/$1" file found=false
-  local -a installers=()
-  if installed "$package"; then return 0; fi
-  if [[ ! -r "$bundle/SHA256SUMS" ]]; then
-    printf 'Missing VPN installer bundle: %s\n' "$bundle" >&2
+vpn_collect_debs() {
+  local bundle=$1 file name version current
+  [[ -r "$bundle/SHA256SUMS" ]] || {
+    printf 'Missing offline bundle manifest: %s/SHA256SUMS\n' "$bundle" >&2
     return 1
-  fi
+  }
+  if [[ ! -s "$bundle/SHA256SUMS" ]]; then return 0; fi
   (cd "$bundle" && sha256sum --check --strict SHA256SUMS) || return 1
   while read -r _ file; do
-    if [[ ! $file =~ ^[a-zA-Z0-9_.+%-]+\.deb$ ]]; then return 1; fi
-    if [[ $(dpkg-deb -f "$bundle/$file" Package) == "$package" ]]; then found=true; fi
+    if [[ ! $file =~ ^[a-zA-Z0-9_.+~%-]+\.deb$ ]]; then
+      printf 'Invalid package filename in %s: %s\n' "$bundle" "$file" >&2
+      return 1
+    fi
+    name=$(dpkg-deb -f "$bundle/$file" Package) || return 1
+    version=$(dpkg-deb -f "$bundle/$file" Version) || return 1
+    if [[ $name == "$package" ]]; then found=true; fi
+    if installed "$name"; then
+      current=$(dpkg-query -W -f='${Version}' "$name") || return 1
+      if dpkg --compare-versions "$current" ge "$version"; then continue; fi
+    fi
     installers+=("./$bundle/$file")
   done < "$bundle/SHA256SUMS"
-  if [[ $found != true ]]; then return 1; fi
+}
 
-  # Try the checked-in packages and local cache before consulting Ubuntu mirrors.
-  apt_install --no-download "${installers[@]}" && return 0
-  apt_install "${installers[@]}" && return 0
-  sudo apt-get update && apt_install "${installers[@]}"
+install_bundled_vpn() {
+  local package=$1 found=false
+  local -a installers=()
+  if installed "$package"; then already_installed; return 0; fi
+  vpn_collect_debs "vpn-debs/$package" || return 1
+  if [[ $found != true ]]; then
+    printf 'VPN installer missing from bundle: %s\n' "$package" >&2
+    return 1
+  fi
+  vpn_collect_debs "vpn-debs/dependencies/$codename" || return 1
+  apt_install --no-download --no-install-recommends "${installers[@]}"
 }

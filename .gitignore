@@ -4,3 +4,4 @@
 .env
 *.run
 !/vpn-debs/*/*.deb
+!/vpn-debs/dependencies/*/*.deb

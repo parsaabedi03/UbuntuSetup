@@ -16,9 +16,11 @@ SSH cloning uses a GitHub SSH key with access to the repository. Use `./install.
 
 ## Install the VPNs first
 
-The full setup begins with Cloudflare WARP, then Windscribe, then Proton VPN. To install just those three and pause before fetching the rest of the workstation software, run `./install.sh --vpn-only`. Connect manually, then run `./install.sh --apply` when ready. The script skips VPNs that are already installed.
+The full setup installs Cloudflare WARP, Windscribe, and Proton VPN in that order, then pauses. Connect the VPN you prefer and press Enter to install the rest. Type `q` to stop at the pause, or run `./install.sh --vpn-only` to stop automatically after the VPN stage. Run `./install.sh --continue` when you are connected and ready to proceed. In noninteractive sessions, `--apply` stops at the pause automatically.
 
-The VPN installer packages and Proton's vendor packages are read from `vpn-debs/` and checked against SHA-256 manifests. If standard Ubuntu dependencies are missing from the system and APT cache, APT can still need access to Ubuntu mirrors. The packaged VPN versions do not update from their vendor APT repositories through this project. The WARP DEB is sourced from the Ubuntu 24.04 repository, so verify compatibility before using the bundle on a newer release.
+The VPN stage uses the verified DEBs in `vpn-debs/` and runs APT with downloads disabled. Ubuntu dependency bundles are selected by release codename and are intended for standard amd64 Ubuntu Desktop installations. A custom or older package baseline may require additional Ubuntu dependencies. If a release has no local bundle, the script reports the missing manifest. Other workstation applications still use their usual online sources.
+
+Each run prints a summary marking applications as installed, already installed, or failed. The summary includes the error exit code and the last diagnostic line for failures. Full logs are stored in `${XDG_STATE_HOME:-$HOME/.local/state}/ubuntu-setup/`. Rerunning skips installed programs, and the script tries each application even when an earlier application fails.
 
 ## What it installs
 

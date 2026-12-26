@@ -5,7 +5,7 @@ download() {
 
 install_deb() {
   local package=$1 url=$2 path="$scratch/$1.deb"
-  if installed "$package"; then return 0; fi
+  if installed "$package"; then already_installed; return 0; fi
   download "$url" "$path" &&
     [[ $(dpkg-deb -f "$path" Package) == "$package" ]] &&
     apt_install "$path"
@@ -14,7 +14,7 @@ install_deb() {
 install_appimage() {
   local command=$1 label=${2//_/ } url=$3
   local app_dir="$HOME/.local/opt/$1" desktop="$HOME/.local/share/applications/$1.desktop"
-  if command -v "$command" >/dev/null; then return 0; fi
+  if command -v "$command" >/dev/null; then already_installed; return 0; fi
   if [[ ! -x "$app_dir/$command.AppImage" ]]; then
     download "$url" "$scratch/$command.AppImage" || return 1
     [[ $(file -b "$scratch/$command.AppImage") == ELF* ]] || return 1
@@ -31,7 +31,7 @@ install_appimage() {
 }
 
 install_neovim() {
-  if command -v nvim >/dev/null; then return 0; fi
+  if command -v nvim >/dev/null; then already_installed; return 0; fi
   local target="$HOME/.local/opt/nvim-linux-x86_64"
   download https://github.com/neovim/neovim/releases/latest/download/nvim-linux-x86_64.tar.gz "$scratch/nvim.tar.gz" &&
     tar -xzf "$scratch/nvim.tar.gz" -C "$scratch" &&
@@ -41,7 +41,7 @@ install_neovim() {
 }
 
 install_xampp() {
-  if [[ -x /opt/lampp/lampp ]]; then return 0; fi
+  if [[ -x /opt/lampp/lampp ]]; then already_installed; return 0; fi
   local url=https://downloads.sourceforge.net/project/xampp/XAMPP%20Linux/8.2.37/xampp-linux-x64-8.2.37-0-installer.run
   download "$url" "$scratch/xampp.run" &&
     [[ $(file -b "$scratch/xampp.run") == ELF* ]] &&
@@ -51,7 +51,7 @@ install_xampp() {
 }
 
 install_hideme() {
-  if [[ -x /opt/hide.me/hide.me ]]; then return 0; fi
+  if [[ -x /opt/hide.me/hide.me ]]; then already_installed; return 0; fi
   local installer url
   url=$(curl --proto '=https' -fsSL --max-time 30 https://api.github.com/repos/eventure/hide.client.linux/releases/latest |
     jq -er '[.assets[] | select(.name | test("^hide\\.me-linux-amd64-.*\\.tar\\.gz$")) | .browser_download_url] | if length == 1 then .[0] else empty end') ||
@@ -64,7 +64,7 @@ install_hideme() {
 }
 
 install_xray() {
-  if command -v xray >/dev/null; then return 0; fi
+  if command -v xray >/dev/null; then already_installed; return 0; fi
   if has_candidate xray; then apt_install xray && return 0; fi
   download https://github.com/XTLS/Xray-core/releases/latest/download/Xray-linux-64.zip "$scratch/xray.zip" &&
     unzip -q "$scratch/xray.zip" -d "$scratch/xray" &&
@@ -73,19 +73,29 @@ install_xray() {
     sudo install -m 0755 "$scratch/xray/xray" /usr/local/bin/xray
 }
 
+install_volta_runtime() {
+  if [[ -x "$VOLTA_HOME/bin/volta" ]]; then already_installed; return 0; fi
+  download https://get.volta.sh "$scratch/volta.sh" &&
+    bash "$scratch/volta.sh" &&
+    [[ -x "$VOLTA_HOME/bin/volta" ]]
+}
+
 setup_volta() {
   export VOLTA_HOME="${VOLTA_HOME:-$HOME/.volta}"
   export PATH="$VOLTA_HOME/bin:$PATH"
   export VOLTA_FEATURE_PNPM=1
-  if [[ ! -x "$VOLTA_HOME/bin/volta" ]]; then
-    download https://get.volta.sh "$scratch/volta.sh" &&
-      bash "$scratch/volta.sh" || return 1
-  fi
+  run_step Volta install_volta_runtime
+  if [[ ! -x "$VOLTA_HOME/bin/volta" ]]; then return 0; fi
   local tool installed_tools
-  installed_tools=$("$VOLTA_HOME/bin/volta" list all) || return 1
+  if ! installed_tools=$("$VOLTA_HOME/bin/volta" list all 2>>"$run_log"); then
+    record_status FAILED 'Volta inventory' 'The installed tool list could not be read; see the log.'
+    return 0
+  fi
   while read -r tool; do
     if ! awk -v tool="$tool" '$2 == tool {found=1} END {exit !found}' <<< "$installed_tools"; then
       run_step "Volta: $tool" "$VOLTA_HOME/bin/volta" install "$tool"
+    else
+      record_status "ALREADY INSTALLED" "Volta: $tool"
     fi
   done < <(read_list packages/volta.txt)
 }
