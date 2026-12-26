@@ -45,7 +45,7 @@ The script asks for sudo access and attempts the VPNs in this order.
 3. Proton VPN Desktop and its bundled CLI
 
 It uses local DEBs and the matching Ubuntu dependency bundle in `vpn-debs/`,
-with APT downloads disabled for this stage. If a package is missing or the
+with network APT sources disabled for this stage. If a package is missing or the
 machine has a different package baseline, the log records the failure.
 
 To install just the VPNs and exit at the end of this stage, use
