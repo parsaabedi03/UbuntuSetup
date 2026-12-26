@@ -26,11 +26,18 @@ install_bundled_vpn() {
   local package=$1 found=false
   local -a installers=()
   if installed "$package"; then already_installed; return 0; fi
-  vpn_collect_debs "vpn-debs/$package" || return 1
+  local bundle_root="vpn-debs/releases/$codename" dependency_bundle
+  if [[ -d $bundle_root ]]; then
+    dependency_bundle="$bundle_root/dependencies"
+  else
+    bundle_root=vpn-debs
+    dependency_bundle="vpn-debs/dependencies/$codename"
+  fi
+  vpn_collect_debs "$bundle_root/$package" || return 1
   if [[ $found != true ]]; then
     printf 'VPN installer missing from bundle: %s\n' "$package" >&2
     return 1
   fi
-  vpn_collect_debs "vpn-debs/dependencies/$codename" || return 1
+  vpn_collect_debs "$dependency_bundle" || return 1
   apt_install --no-download --no-install-recommends "${installers[@]}"
 }

@@ -5,3 +5,5 @@
 *.run
 !/vpn-debs/*/*.deb
 !/vpn-debs/dependencies/*/*.deb
+!/vpn-debs/releases/*/*/*.deb
+/vpn-debs/.refresh.*

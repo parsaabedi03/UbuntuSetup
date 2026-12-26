@@ -43,6 +43,13 @@ APT uses signed repositories with scoped keys. The installer downloads vendor DE
 
 XAMPP and the system Apache/MySQL packages are installed side by side. Start the XAMPP stack only when the ports it needs are available. Application data, VPN profiles, browser sessions, private keys, and the machine-specific scripts found on the source system should be restored separately from your own backup.
 
+## Refresh the offline VPN bundles
+
+Run `./refresh-vpn-bundles.sh` on an amd64 Ubuntu system with internet access. It
+downloads updated installers and rebuilds the 24.04 and 26.04 dependency bundles.
+See [the bundle guide](vpn-debs/README.md#refresh-the-offline-bundles) for
+prerequisites and the files to review before committing the refresh.
+
 ## Update the inventory
 
 `packages/apt-inventory.txt` records the original 133 manually marked APT packages for reference. Edit `packages/apt.txt` to change what gets restored. The other files in `packages/` list vendor packages, DEB download URLs, AppImages, Snaps, Flatpaks, pipx apps, and Volta tools. Release-specific repository definitions are in `scripts/apt.sh` and `apt/sources/`.
